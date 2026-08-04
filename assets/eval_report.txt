@@ -1,0 +1,14 @@
+VibeFinder 2.0 — Evaluation Harness  (20 songs loaded)
+
+#  Case                         Confidence       Result  Note
+-------------------------------------------------------------
+1  Free-text upbeat workout pop 0.76 (HIGH)      PASS    top=Sunrise City (pop/happy), wanted pop/happy
+2  Repetitive lofi profile      0.74 (MEDIUM)    PASS    artists=['Paper Lanterns', 'LoRoom', 'Orbit Bloom', 'Slow Stereo', 'Willow Lane'], diversity_penalty=0.75
+3  Free-text study lofi parsing 0.74 (MEDIUM)    PASS    parsed profile={'genre': 'lofi', 'mood': 'chill', 'energy': 0.4, 'acoustic': True}
+4  Structured happy pop         0.76 (HIGH)      PASS    top=Sunrise City (pop/happy), wanted happy
+5  Unsatisfiable conflict       0.64 (MEDIUM)    PASS    confidence=0.64 (MEDIUM) — should be uncertain
+6  Guardrail: missing catalog   n/a              PASS    missing file raised FileNotFoundError (handled, no crash)
+
+=============================================================
+SUMMARY: 6/6 cases passed | avg confidence over agent runs = 0.73
+=============================================================
