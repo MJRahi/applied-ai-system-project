@@ -1,6 +1,9 @@
 import csv
+import logging
 from typing import List, Dict, Tuple, Optional
 from dataclasses import dataclass, asdict
+
+logger = logging.getLogger("vibefinder.recommender")
 
 # --- Algorithm Recipe (weights) -------------------------------------------
 # Weights are grouped into named "modes" so the whole personality of the
@@ -112,20 +115,79 @@ STRATEGIES: Dict[str, ScoringStrategy] = {
 }
 
 def load_songs(csv_path: str) -> List[Dict]:
-    """Load songs from a CSV file into a list of dicts with numeric fields cast."""
+    """Load songs from a CSV file into a list of dicts with numeric fields cast.
+
+    Guardrails: rows with an unparseable numeric field are skipped (with a warning)
+    rather than crashing the whole run, and an empty/malformed catalog raises a
+    clear error instead of silently returning nothing downstream.
+    """
     numeric_int = {"id", "tempo_bpm", "popularity", "release_decade"}
     numeric_float = {"energy", "valence", "danceability", "acousticness", "instrumentalness", "liveness"}
     songs: List[Dict] = []
     with open(csv_path, newline="", encoding="utf-8") as f:
-        for row in csv.DictReader(f):
-            for key in numeric_int:
-                if key in row and row[key] != "":
-                    row[key] = int(float(row[key]))
-            for key in numeric_float:
-                if key in row and row[key] != "":
-                    row[key] = float(row[key])
+        reader = csv.DictReader(f)
+        for line_no, row in enumerate(reader, start=2):  # header is line 1
+            try:
+                for key in numeric_int:
+                    if key in row and row[key] != "":
+                        row[key] = int(float(row[key]))
+                for key in numeric_float:
+                    if key in row and row[key] != "":
+                        row[key] = float(row[key])
+            except (TypeError, ValueError) as exc:
+                logger.warning("Skipping malformed row at line %d: %s", line_no, exc)
+                continue
             songs.append(row)
+    if not songs:
+        raise ValueError(f"No valid songs loaded from {csv_path!r} — is the catalog empty?")
+    logger.info("Loaded %d songs from %s", len(songs), csv_path)
     return songs
+
+
+def normalize_prefs(user_prefs: Dict) -> Dict:
+    """Validate and clean a preferences dict (guardrail before scoring).
+
+    Clamps target energy to [0, 1] and lowercases string fields so that a
+    profile like ``{"genre": "POP", "energy": 1.7}`` can't quietly poison scoring.
+    """
+    prefs = dict(user_prefs)
+    for key in ("genre", "mood"):
+        if isinstance(prefs.get(key), str):
+            prefs[key] = prefs[key].strip().lower()
+    energy = prefs.get("energy")
+    if energy is not None:
+        try:
+            clamped = min(1.0, max(0.0, float(energy)))
+        except (TypeError, ValueError):
+            logger.warning("Invalid energy %r — dropping it from the profile", energy)
+            prefs.pop("energy", None)
+        else:
+            if clamped != energy:
+                logger.warning("Clamped target energy %r -> %.2f (valid range 0..1)", energy, clamped)
+            prefs["energy"] = clamped
+    return prefs
+
+
+def score_confidence(ranked: List[Tuple[Dict, float, object]], weights: Optional[Dict[str, float]] = None) -> Tuple[float, str]:
+    """Rate how sure the system is about its #1 pick, as (confidence 0..1, label).
+
+    Combines two signals: how high the top score is relative to the best it could
+    plausibly reach (``abs_conf``), and how far the top pick pulls ahead of #2
+    (``margin_conf``). A clear winner scores high; a near-tie or a weak best match
+    scores low. This confidence is surfaced in the output and drives the agent's
+    self-critique, so it changes what the system does — it is not just a printout.
+    """
+    if not ranked:
+        return 0.0, "NONE"
+    w = weights or DEFAULT_WEIGHTS
+    core_max = sum(w.get(k, 0.0) for k in ("genre", "mood", "energy", "acoustic")) or 1.0
+    top_score = ranked[0][1]
+    second_score = ranked[1][1] if len(ranked) > 1 else 0.0
+    abs_conf = min(1.0, max(0.0, top_score / core_max))
+    margin_conf = min(1.0, max(0.0, (top_score - second_score) / (w.get("genre", 1.0) or 1.0)))
+    confidence = round(0.6 * abs_conf + 0.4 * margin_conf, 2)
+    label = "HIGH" if confidence >= 0.75 else "MEDIUM" if confidence >= 0.5 else "LOW"
+    return confidence, label
 
 def score_song(user_prefs: Dict, song: Dict, weights: Optional[Dict[str, float]] = None) -> Tuple[float, List[str]]:
     """Score one song against user prefs; return (score, list of reason strings)."""
@@ -210,6 +272,7 @@ def recommend_songs(
     artist or genre already appears in the chosen list, to avoid repetitive results.
     """
     weights = weights or DEFAULT_WEIGHTS
+    user_prefs = normalize_prefs(user_prefs)
     scored = []
     for song in songs:
         score, reasons = score_song(user_prefs, song, weights)
