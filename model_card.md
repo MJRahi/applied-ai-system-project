@@ -1,149 +1,178 @@
-# 🎧 Model Card: Music Recommender Simulation
+# 🎧 Model Card: VibeFinder 2.0 — Agentic Music Recommender
 
 ## 1. Model Name
 
-**VibeFinder 1.0**
+**VibeFinder 2.0** — an agentic extension of VibeFinder 1.0 (the Modules 1–3
+content-based recommender).
 
 ---
 
 ## 2. Intended Use
 
 VibeFinder is a classroom simulation that generates a ranked list of song
-recommendations from a small CSV catalog based on a stated taste profile
-(genre, mood, energy, acoustic preference). Every recommendation comes with a
-plain-language reason.
+recommendations from a small CSV catalog based on a stated taste profile (genre, mood,
+energy, acoustic preference). Version 2.0 adds an **agentic workflow** that plans a
+profile, ranks the catalog, critiques its own output, and refines it before presenting a
+result — every recommendation still comes with a plain-language reason and a confidence
+score.
 
 - **What it generates:** a top-k ranked list of songs, each with a score and an
-  explanation.
-- **Assumptions about the user:** the user can state their favorite genre, mood, a
-  target energy level (0–1), and whether they like acoustic music. It assumes those
-  stated preferences are honest and stable.
-- **Real users or exploration?** Classroom exploration only. It is meant to teach how
-  recommenders turn data into predictions — not to power a real app.
+  explanation, plus a reasoning transcript and a confidence rating.
+- **Assumptions about the user:** the user can state (or describe in free text) a favorite
+  genre, mood, target energy (0–1), and acoustic preference, and that those preferences
+  are honest and stable.
+- **Real users or exploration?** Classroom exploration only. It teaches how a recommender
+  turns data into predictions and how an agent can check its own work — not a production app.
 
 ---
 
 ## 3. How the Model Works
 
-Think of it like a judge scoring contestants. For each song, VibeFinder starts at zero
-points and adds points based on how well the song matches what you asked for:
+For each song, VibeFinder starts at zero points and adds points based on how well the song
+matches the request:
 
-- If the **genre** matches exactly, it earns the most points (2 points).
-- If the **mood** matches exactly, it earns 1 point.
-- For **energy**, the closer the song's energy is to your target, the more points it
-  gets (up to 1 point) — so a very calm song scores badly for someone who wants
-  high energy.
-- A small bonus (up to half a point) rewards **acoustic** songs if you like acoustic,
-  or non-acoustic songs if you don't.
+- Exact **genre** match earns the most (2 points in the balanced recipe).
+- Exact **mood** match earns 1 point.
+- For **energy**, the closer the song's energy is to the target, the more points (up to 1)
+  — so a very calm song scores badly for someone who wants high energy, *and vice versa*.
+- A small bonus (up to half a point) rewards **acoustic** songs if the user likes acoustic,
+  or non-acoustic songs if they don't.
 
-After every song has a score, the list is sorted from highest to lowest and the top few
-are shown. **Change from the starter logic:** the starter returned the first few songs
-unchanged; I implemented real scoring, added an energy-closeness rule and an acoustic
-preference term, and made every recommendation return its reasons.
+After scoring, songs are sorted high-to-low and the top few are shown.
 
-I also added optional upgrades: four **scoring modes** (balanced, genre-first,
-mood-first, energy-focused) that just swap the point values, and a **diversity setting**
-that lowers a song's score if the same artist or genre already appears in the list, so
-one artist can't flood the top results.
+**Change from Modules 1–3 (v1.0 → v2.0):** v1.0 scored once and printed. v2.0 wraps that
+scorer in a **plan → act → critique → refine** agent (`src/agent.py`). The agent detects
+concrete problems — the #1 pick's mood is wrong, one genre monopolizes the list, an artist
+repeats, or confidence is low — and takes a corrective action (switch scoring strategy, or
+enable the diversity penalty) before re-ranking, up to 3 iterations. An optional Claude
+layer (`src/llm.py`) can parse free-text requests and add a second-opinion critique when an
+API key is present, but the system runs fully offline and deterministically by default.
 
 ---
 
 ## 4. Data
 
 - **Size:** 20 songs (expanded from the 10 in the starter file).
-- **Genres represented:** pop, lofi, rock, ambient, jazz, synthwave, indie pop, edm,
-  folk, hip hop, r&b, metal, classical, country, disco, reggae.
+- **Genres represented:** pop, lofi, rock, ambient, jazz, synthwave, indie pop, edm, folk,
+  hip hop, r&b, metal, classical, country, disco, reggae.
 - **Moods represented:** happy, chill, intense, relaxed, focused, moody, confident,
   romantic, aggressive, melancholy, nostalgic.
-- **Features:** genre, mood, energy, tempo_bpm, valence, danceability, acousticness,
-  plus 5 advanced attributes I added: popularity (0–100), release_decade, mood_tags
-  (detailed pipe-separated tags like "euphoric|groovy"), instrumentalness, and liveness.
-- **Changes:** I added 10 songs to cover genres and moods the starter lacked (metal,
-  classical, country, disco, hip hop, r&b, folk, reggae) and 5 new columns.
-- **What's missing:** no lyrics, language, release year, or popularity; no real
-  listening history. Whole swaths of taste (era, culture, mood nuance) are unrepresented.
+- **Features:** genre, mood, energy, tempo_bpm, valence, danceability, acousticness, plus 5
+  advanced attributes (popularity 0–100, release_decade, mood_tags, instrumentalness,
+  liveness).
+- **What's missing:** no lyrics, language, or real listening history. Whole swaths of taste
+  (era, culture, mood nuance) are unrepresented, and the catalog is skewed toward pop/lofi.
 
 ---
 
 ## 5. Strengths
 
-- Gives sensible, intuitive results for clearly-defined profiles: "Chill Lofi" surfaces
-  the actual lofi/chill tracks, and "Deep Intense Rock" puts *Storm Runner* (rock/intense)
-  first.
-- The energy-closeness rule works in both directions — it correctly penalizes songs that
-  are too *high* energy as well as too low, not just "louder is better."
-- Every recommendation is explainable: the reasons list makes it obvious *why* a song
-  ranked where it did, which is great for debugging and trust.
+- Sensible, intuitive results for clearly-defined profiles ("Chill Lofi" surfaces the
+  actual lofi/chill tracks; "Deep Intense Rock" leads with *Storm Runner*).
+- The energy rule works in both directions — it penalizes songs that are too *high* energy
+  as well as too low.
+- Every recommendation is **explainable**: the reasons list makes it obvious why a song
+  ranked where it did.
+- The agent is **self-correcting and legible**: its transcript shows exactly which problem
+  it found and which fix it applied, so its "reasoning" is auditable, not a black box.
 
 ---
 
 ## 6. Limitations and Bias
 
-The biggest weakness I found is that **genre dominates too much**. Because a genre match
-is worth 2.0 points — double a mood match and twice the maximum energy score — a song
-that shares your genre almost always beats a song that perfectly matches your mood and
-energy but sits in a different genre. During the "High-Energy Pop" test, *Gym Hero*
-(pop/**intense**) outranked *Sunset Boulevard* and *Rooftop Lights*, which actually match
-the "happy" mood, purely because it was tagged "pop." This creates a **filter bubble**:
-the system keeps recommending the user's home genre and rarely introduces good matches
-from neighboring styles. The bias is amplified by the dataset — pop and lofi have the
-most songs, so they get the most chances to appear at the top, while single-song genres
-like metal or country are easy to miss.
+The biggest weakness is that **genre dominates too much** in the balanced recipe. Because a
+genre match is worth 2.0 points — double a mood match and twice the max energy score — a
+song that shares your genre almost always beats a cross-genre song that perfectly matches
+your mood and energy. In the "High-Energy Pop" test, *Gym Hero* (pop/**intense**) outranks
+*Sunset Boulevard* and *Rooftop Lights*, which actually match the "happy" mood, purely
+because it's tagged "pop." This creates a **filter bubble**: the system keeps recommending
+the user's home genre. The bias is amplified by the dataset — pop and lofi have the most
+songs, so they get the most chances at the top, while single-song genres like metal or
+country are easy to miss.
+
+**What the agent does about it (and doesn't):** the critique step *detects* genre monopoly
+and artist repetition and can enable the diversity penalty, which mitigates the bubble.
+But it cannot invent taste that isn't in a 20-song catalog, and for a genuinely
+contradictory request (high-energy *melancholy ambient* — see §7) it lowers its confidence
+but does not yet explicitly warn the user that the request is unsatisfiable.
 
 ---
 
-## 7. Evaluation
+## 7. Evaluation and Testing Results
 
-- **Profiles tested:** High-Energy Pop, Chill Lofi, Deep Intense Rock, and an adversarial
-  "conflicting" profile (ambient/melancholy but energy 0.9).
-- **What I looked for:** whether the top-5 changed meaningfully per profile, whether the
-  reasons matched the scores, and whether any single song dominated every list.
-- **Experiment run:** I doubled the energy weight and cut the genre weight to 0.5. The
-  lists became less genre-locked and more energy-driven — different, and arguably more
-  "vibe accurate," but no longer respecting the user's stated genre.
+**Automated tests: 9 of 9 pass** (`assets/test_run.txt`), split across the engine
+(`tests/test_recommender.py`, 2 tests) and the agent + guardrails
+(`tests/test_agent.py`, 7 tests). They assert on the agent's *process* — did it produce a
+transcript, did it actually refine on artist repetition, did the critic flag a mood
+mismatch — as well as guardrails (energy clamping, empty-catalog error) and confidence
+behavior.
 
-**Profile comparisons:**
+**Human evaluation (6 requests, full table in the README):** 5 of 6 passed cleanly. The
+6th was a deliberately contradictory profile — `ambient / melancholy / energy 0.9`. The
+agent returned *Glass Rivers* (ambient/melancholy, but energy **0.25** vs. the requested
+0.9) at MEDIUM (0.64) confidence rather than HIGH. This is the honest failure mode: the
+system correctly lowers its confidence when it can't satisfy a request, but it doesn't tell
+the user *why*.
 
-- *High-Energy Pop vs. Chill Lofi:* The pop profile floats loud, upbeat pop/disco tracks
-  to the top; the lofi profile shifts to quiet, acoustic, low-energy lofi. This makes
-  sense — the target energy flipped from 0.9 to 0.35, so the energy term rewards the
-  opposite end of the catalog.
-- *Deep Intense Rock vs. High-Energy Pop:* Both want high energy, so they share some
-  songs (*Storm Runner*, *Gym Hero*), but the genre/mood weights split them — rock/intense
-  rises for one, pop/happy for the other.
-- *Conflicted profile:* Asking for "melancholy" mood but 0.9 energy exposed the conflict.
-  The top pick, *Glass Rivers*, is a low-energy ambient song that only won on genre + mood
-  and actually scored *poorly* on energy (+0.35). This is a good example of a profile the
-  system can't truly satisfy — there simply is no high-energy melancholy ambient track.
-
-**Explaining to a non-programmer:** *Gym Hero* keeps showing up for "Happy Pop" people
-because the system counts "same genre" as worth twice as much as "same mood." *Gym Hero*
-is pop and loud, so it wins on genre and energy even though its mood is "intense," not
-"happy" — the label matters more to the system than the actual feeling of the song.
+**Profile comparisons:** the pop profile floats loud, upbeat tracks to the top; the lofi
+profile shifts to quiet, acoustic tracks (target energy flips from 0.9 to 0.35, so the
+energy term rewards the opposite end of the catalog). Switching from the balanced to the
+mood-first strategy visibly reshuffles the ranking, confirming the weights — not the code —
+drive the personality.
 
 ---
 
 ## 8. Future Work
 
-- **Use the remaining data:** valence, danceability, tempo, and liveness are in the CSV
-  but not yet scored — adding them would capture "vibe" even more precisely.
-- **Learn weights from feedback** instead of hand-setting them, so the recommender adapts
-  to a user's likes and skips over time (a step toward collaborative filtering).
-- **Smarter explanations** that rank the reasons by how much each one moved the score,
-  so the top reason shown is always the most important one.
-
-(Note: two ideas from my earlier plan — adjustable scoring modes and a diversity rule —
-are already implemented as optional extensions.)
+- **Warn on unsatisfiable requests:** add a critique that flags when the top pick misses a
+  hard preference (e.g. energy off by > 0.5) and says so, instead of silently lowering
+  confidence.
+- **Use the remaining data:** valence, danceability, tempo, and liveness are in the CSV but
+  not yet scored.
+- **Learn weights from feedback** instead of hand-setting them, a step toward collaborative
+  filtering.
 
 ---
 
-## 9. Personal Reflection
+## 9. Responsible-AI Reflection
 
-My biggest learning moment was seeing that a "recommendation" is just a sorted list of
-weighted sums — the intelligence lives in the *weights*, not in anything magical. AI
-tools helped me quickly scaffold the CSV loading and the sorting logic and suggested the
-energy-closeness formula, but I had to double-check the math (making sure energy was
-penalized in both directions) and verify the reasons actually matched the scores. What
-surprised me most is how convincingly a simple weighted sum "feels" like it understands
-music, and how easily a single weight choice can quietly bias what a whole group of users
-ever gets to hear.
+### How I collaborated with AI
+
+I used AI as a **pair-programmer and design sounding-board**, not an autopilot. I drove the
+architecture decisions (offline-first, agent-wraps-scorer, deterministic critique) and used
+AI to scaffold boilerplate (CSV loading, the ASCII table), to suggest formulas, and to
+brainstorm the design pattern for swappable scoring modes. Every AI-generated piece went
+through my own review: I ran the code, checked the math by hand, and fixed what was wrong
+before keeping it. The division of labor was: **I owned the decisions and the verification;
+AI accelerated the typing and offered options.**
+
+### One helpful AI suggestion
+
+When I wanted several ranking modes without a sprawling `if/elif` chain, AI suggested the
+**Strategy pattern** — keep one `score_song()` function and represent each mode as an
+interchangeable object that only supplies a different weights dict. This was genuinely
+helpful: it kept the required scoring function intact, made modes swappable, and — crucially
+— those same modes later became the *tools my agent uses to refine* (switching to
+`mood-first` when a mood mismatch is detected). A clean suggestion that paid off twice.
+
+### One flawed AI suggestion
+
+An early AI suggestion for the energy score rewarded **raw energy** — roughly "more energy =
+more points." That's subtly wrong: for a "calm study" request it would rank the most
+*hyper* track first, the exact opposite of what the user wants. I caught it while testing
+and replaced it with a **distance-from-target** rule, `max(0, 1 - |song.energy - target|)`,
+so a song is rewarded for being *close* to the desired energy in either direction. The
+lesson: a plausible-looking one-liner from AI can encode the wrong objective, and only
+testing against a concrete case ("what should win for someone who wants calm music?")
+exposed it.
+
+### The system's limitations
+
+VibeFinder only knows 20 songs and four CSV-derived attributes — no audio, lyrics, or
+listening history — so it can't capture real musical nuance. Its balanced recipe over-weights
+genre, which risks a filter bubble (§6). Its confidence is *relative* to the catalog, not an
+absolute quality guarantee. And while the agent can detect and fix repetition or a mood
+mismatch, it cannot satisfy a genuinely contradictory request and doesn't yet explain when
+it has failed to. It's a faithful, transparent *simulation* of recommender mechanics — and
+a reminder that a simple weighted sum, running on skewed data, can quietly shape what a
+whole group of listeners ever gets to hear.

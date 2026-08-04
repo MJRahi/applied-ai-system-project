@@ -1,178 +1,261 @@
-# 🎵 Music Recommender Simulation
+# 🎵 VibeFinder 2.0 — An Agentic Music Recommender
 
-## Project Summary
+## Base Project (Modules 1–3)
 
-**VibeFinder 1.0** is a small, CLI-first content-based music recommender. It reads a
-catalog of songs from a CSV file, compares each song against a user's "taste profile,"
-and prints a ranked list of the top matches — along with a plain-language reason for
-every recommendation. It is a simulation built to *explain* how streaming apps turn
-data into predictions, not a production system.
+This project extends **VibeFinder 1.0 — "Music Recommender Simulation,"** my
+content-based recommender from Modules 1–3. The original goal was to demystify how
+streaming apps turn data into predictions: it read a catalog of songs from a CSV,
+scored each song against a stated taste profile (genre, mood, energy, acoustic
+preference) using a hand-tuned weighted-sum "Algorithm Recipe," and printed a ranked
+top-k list with a plain-language reason for every pick. It was purely deterministic —
+no planning, no self-correction, no notion of how confident it was.
 
----
+## Title and Summary
 
-## How The System Works
+**VibeFinder 2.0** keeps that transparent scoring engine but wraps it in an **agentic
+workflow** that can *plan, act, check its own work, and refine* — the applied-AI feature
+required for this project. Instead of scoring once and printing, the agent turns a
+request into a profile, ranks the catalog, **critiques its own output** for quality
+problems (wrong mood on the top pick, one genre monopolizing the list, a repeated
+artist, or low confidence), and **takes corrective action** — switching scoring strategy
+or enabling a diversity penalty — until the result is good or it runs out of attempts.
+Every run prints a full reasoning transcript and a confidence score.
 
-**How real systems do it (at scale).** Big platforms like Spotify or TikTok blend two
-approaches. *Collaborative filtering* looks at other users' behavior — "people who liked
-what you liked also played this" — using signals like likes, skips, saves, and shared
-playlists. *Content-based filtering* looks at the song itself — genre, tempo, mood,
-energy, "danceability" — and finds tracks with similar attributes. Real recommenders
-combine both, add context (time of day, device), and retrain constantly on billions of
-interactions.
-
-**What my version prioritizes.** VibeFinder is purely *content-based*. It has no user
-history, so it compares song attributes directly to a stated preference profile. It
-prioritizes an exact **genre** match most heavily, then **mood**, then how close a song's
-**energy** is to the user's target, with a small nudge for the user's **acoustic**
-preference.
-
-**Data each object uses:**
-
-- **`Song`**: `id`, `title`, `artist`, `genre`, `mood`, `energy`, `tempo_bpm`,
-  `valence`, `danceability`, `acousticness`
-- **`UserProfile`**: `favorite_genre`, `favorite_mood`, `target_energy`, `likes_acoustic`
-  (the functional CLI uses a simple dict: `genre`, `mood`, `energy`, `acoustic`)
-
-**Algorithm Recipe (finalized weights):**
-
-| Rule | Points |
-|------|--------|
-| Genre match (exact) | **+2.0** |
-| Mood match (exact) | **+1.0** |
-| Energy closeness: `max(0, 1 − |song.energy − target|) × 1.0` | **0 to +1.0** |
-| Acoustic preference: `0.5 × acousticness` (or `0.5 × (1 − acousticness)` if non-acoustic) | **0 to +0.5** |
-
-The final score is the sum of these terms. `recommend_songs()` scores every song, then
-sorts the whole catalog high-to-low and returns the top `k`.
-
-**Expected biases (before testing):** Because genre is worth twice as much as mood, the
-system likely over-prioritizes exact genre matches and may bury great cross-genre songs
-that nail the mood and energy. Genres with more songs in the catalog also get more shots
-at the top slots.
+This matters because a raw ranked list can *look* right while quietly being biased or
+repetitive. The agent makes the system inspect and defend its own recommendations rather
+than trusting the first sort — a small, legible model of the "plan → act → verify" loop
+behind real agentic AI.
 
 ---
 
-## Getting Started
+## Architecture Overview
 
-### Setup
+The system architecture is defined as a Mermaid source file at
+[diagrams/architecture.mmd](diagrams/architecture.mmd) (rendered preview:
+[assets/architecture.png](assets/architecture.png)).
 
-1. Create a virtual environment (optional but recommended):
+![System architecture diagram](assets/architecture.png)
+
+Data flows through four layers:
+
+1. **Input** — a user request (free text like *"chill acoustic lofi to study to"* or a
+   structured profile dict) plus the 20-song catalog in [data/songs.csv](data/songs.csv).
+2. **Agentic Workflow** ([src/agent.py](src/agent.py)) — the core loop:
+   - **PLAN** turns the request into a taste profile (Claude if an API key is present,
+     otherwise a deterministic keyword parser — the loop is identical either way).
+   - **ACT** scores and ranks the catalog with the current strategy.
+   - **CRITIQUE** inspects the ranked list for concrete problems.
+   - **REFINE** maps the top problem to a fix and loops back to ACT (max 3 iterations).
+3. **Recommender Engine** ([src/recommender.py](src/recommender.py)) — the deterministic
+   Modules 1–3 core: `normalize_prefs()` (a guardrail that clamps energy to 0–1 and
+   lowercases strings), `score_song()` (the weighted-sum recipe), `recommend_songs()`
+   (sort + optional diversity penalty), and `score_confidence()` (rates the #1 pick).
+4. **Verification** — `pytest` unit tests over both the engine and the agent loop, plus a
+   human-evaluation table (below). Where a human checks the AI's output is drawn
+   explicitly in the diagram.
+
+An **optional Claude layer** ([src/llm.py](src/llm.py)) enriches the PLAN step and adds a
+natural-language second-opinion critique when `ANTHROPIC_API_KEY` is set. The system is
+fully functional and reproducible **offline** — Claude is a capability boost, never a
+dependency.
+
+---
+
+## Setup Instructions
+
+1. **(Optional) create a virtual environment:**
 
    ```bash
-   python -m venv .venv
+   python3 -m venv .venv
    source .venv/bin/activate      # Mac or Linux
    .venv\Scripts\activate         # Windows
    ```
 
-2. Install dependencies
+2. **Install dependencies:**
 
    ```bash
    pip install -r requirements.txt
    ```
 
-3. Run the app:
+3. **Run the system (offline, no API key required):**
 
    ```bash
-   python -m src.main
+   python3 -m src.main
    ```
 
-### Running Tests
+4. **Optional flags:**
 
-Run the starter tests with:
+   ```bash
+   VIBEFINDER_LOG=INFO python3 -m src.main      # verbose logging / guardrail messages
+   ANTHROPIC_API_KEY=sk-... python3 -m src.main # enable live Claude planning + critique
+   ```
 
-```bash
-pytest
-```
+5. **Run the tests:**
 
-You can add more tests in `tests/test_recommender.py`.
+   ```bash
+   pytest
+   ```
 
----
-
-## Sample Recommendation Output
-
-Output for the default **pop / happy / high-energy** profile (catalog of 20 songs),
-rendered with the ASCII summary table:
-
-```
-Loaded songs: 20
-
-=== High-Energy Pop ===
-+---+------------------+---------------+-----------------+-------+-------------------------------------------------------------------------------------------------------------+
-| # | Title            | Artist        | Genre/Mood      | Score | Reasons                                                                                                     |
-+---+------------------+---------------+-----------------+-------+-------------------------------------------------------------------------------------------------------------+
-| 1 | Sunrise City     | Neon Echo     | pop/happy       | 4.33  | genre match: pop (+2.0); mood match: happy (+1.0); energy close to 0.9 (+0.92); prefers non-acoustic (+0.41) |
-| 2 | Gym Hero         | Max Pulse     | pop/intense     | 3.44  | genre match: pop (+2.0); energy close to 0.9 (+0.97); prefers non-acoustic (+0.47)                          |
-| 3 | Sunset Boulevard | Disco Fever   | disco/happy     | 2.44  | mood match: happy (+1.0); energy close to 0.9 (+0.98); prefers non-acoustic (+0.46)                         |
-| 4 | Rooftop Lights   | Indigo Parade | indie pop/happy | 2.19  | mood match: happy (+1.0); energy close to 0.9 (+0.86); prefers non-acoustic (+0.33)                         |
-| 5 | Storm Runner     | Voltline      | rock/intense    | 1.44  | energy close to 0.9 (+0.99); prefers non-acoustic (+0.45)                                                   |
-+---+------------------+---------------+-----------------+-------+-------------------------------------------------------------------------------------------------------------+
-```
-
-Running `python -m src.main` also prints the other three core profiles, the four
-scoring modes, and the diversity-penalty comparison (see Optional Extensions below).
+The full captured output of a run lives in [assets/sample_run.txt](assets/sample_run.txt)
+and the test run in [assets/test_run.txt](assets/test_run.txt), so the behavior below can
+be verified without executing anything.
 
 ---
 
-## Optional Extensions
+## Sample Interactions
 
-All four optional challenges are implemented and demonstrated in `python -m src.main`:
+Three real runs, copied verbatim from `python3 -m src.main`. They show the agent
+**accepting** a good result, **self-correcting** a repetitive one, and detecting a
+conflict it can't fully satisfy.
 
-- **Challenge 1 — Advanced song features:** Added 5 attributes to `songs.csv` —
-  `popularity` (0–100), `release_decade`, `mood_tags` (pipe-separated detailed tags),
-  `instrumentalness`, and `liveness`. Scoring rewards decade matches, overlapping mood
-  tags, popularity (for users who like hits), and instrumental preference. See the
-  "Retro Groove (80s hits)" profile.
-- **Challenge 2 — Multiple scoring modes (Strategy pattern):** `balanced`, `genre-first`,
-  `mood-first`, and `energy-focused` strategies live in the `STRATEGIES` registry in
-  `recommender.py`. Each is an interchangeable bundle of weights; `main.py` runs one
-  profile through all four to show how the rankings shift.
-- **Challenge 3 — Diversity penalty:** `recommend_songs(..., diversity_penalty=0.75)`
-  greedily picks songs and subtracts points when an artist or genre already appears in
-  the chosen list, preventing one artist (e.g., LoRoom) from flooding the top results.
-- **Challenge 4 — Visual summary table:** `format_table()` renders a dependency-free
-  ASCII table that includes the score and the reasons for every recommendation.
+### 1. Free-text request → accepted on first try
+
+The offline planner parses the sentence into a profile, ranks the catalog, and the
+critic finds no problems, so the result is accepted immediately with HIGH confidence.
+
+```
+=== REQUEST: 'I want upbeat happy pop for a workout' ===
+[planner: offline]  ->  profile: {'genre': 'pop', 'mood': 'happy', 'energy': 0.9, 'acoustic': False}
+
+--- agent transcript (plan -> act -> critique -> refine) ---
+  PLAN      offline keyword planner -> {'genre': 'pop', 'mood': 'happy', 'energy': 0.9, 'acoustic': False}
+  ACT       iter 1: strategy=balanced, diversity=0.0, top='Sunrise City', confidence=0.76 (HIGH)
+  CRITIQUE  iter 1: no issues found — accepting result
+
+Final: strategy=balanced, diversity_penalty=0.0, confidence=0.76 (HIGH), remaining issues=none
+
+| # | Title            | Artist        | Genre/Mood      | Score | Reasons                                                              |
+| 1 | Sunrise City     | Neon Echo     | pop/happy       | 4.33  | genre match: pop (+2.0); mood match: happy (+1.0); energy +0.92; ... |
+| 2 | Gym Hero         | Max Pulse     | pop/intense     | 3.44  | genre match: pop (+2.0); energy close to 0.9 (+0.97); ...            |
+| 3 | Sunset Boulevard | Disco Fever   | disco/happy     | 2.44  | mood match: happy (+1.0); energy close to 0.9 (+0.98); ...           |
+```
+
+### 2. Request that triggers self-correction (plan → act → **critique → refine** → act)
+
+The lofi profile surfaces two songs by the same artist (LoRoom). The critic flags
+`artist_repetition`, and the agent **refines** by turning on the diversity penalty, then
+re-acts and accepts the improved, less-repetitive list.
+
+```
+=== REQUEST: {'genre': 'lofi', 'mood': 'chill', 'energy': 0.4, 'acoustic': True} ===
+
+--- agent transcript (plan -> act -> critique -> refine) ---
+  PLAN      structured profile provided: {'genre': 'lofi', 'mood': 'chill', 'energy': 0.4, 'acoustic': True}
+  ACT       iter 1: strategy=balanced, diversity=0.0, top='Library Rain', confidence=0.59 (MEDIUM)
+  CRITIQUE  iter 1: issues = ['artist_repetition']
+  REFINE    iter 1: results were repetitive -> turn on the diversity penalty (0.75)
+  ACT       iter 2: strategy=balanced, diversity=0.75, top='Library Rain', confidence=0.74 (MEDIUM)
+  CRITIQUE  iter 2: no issues found — accepting result
+
+Final: strategy=balanced, diversity_penalty=0.75, confidence=0.74 (MEDIUM), remaining issues=none
+
+| # | Title              | Artist         | Genre/Mood    | Score | Reasons                                            |
+| 1 | Library Rain       | Paper Lanterns | lofi/chill    | 4.38  | genre match: lofi (+2.0); mood match: chill (+1.0) |
+| 2 | Midnight Coding    | LoRoom         | lofi/chill    | 3.58  | ...; diversity penalty (-0.75)                     |
+| 3 | Spacewalk Thoughts | Orbit Bloom    | ambient/chill | 2.34  | mood match: chill (+1.0); energy close to 0.4      |
+```
+
+### 3. Strategy comparison (same profile, different scoring "personality")
+
+Below the agent runs, `main.py` demos the Strategy pattern by scoring one profile
+(`pop / happy / energy 0.5`) under each mode. Switching from `balanced` to `mood-first`
+reshuffles the ranking, showing the weights — not the code — drive behavior.
+
+```
+Profile: genre=pop, mood=happy, energy=0.5
+
+=== mode = mood-first ===
+| 1 | Sunrise City     | Neon Echo     | pop/happy       | 4.25 | mood match: happy (+3.0); genre match: pop (+0.5); ... |
+| 2 | Sunset Boulevard | Disco Fever   | disco/happy     | 3.77 | mood match: happy (+3.0); ...                         |
+| 3 | Rooftop Lights   | Indigo Parade | indie pop/happy | 3.70 | mood match: happy (+3.0); ...                         |
+```
+
+*(Tables are trimmed here for width; the full untruncated output is in
+[assets/sample_run.txt](assets/sample_run.txt).)*
 
 ---
 
-## Experiments You Tried
+## Design Decisions
 
-- **Weight shift (genre 2.0 → 0.5, energy 1.0 → 2.0):** With genre de-emphasized, the
-  top of the "High-Energy Pop" list stopped being dominated by pop songs and started
-  filling with any high-energy track (edm, rock, disco). The results felt more "vibe"
-  driven and less "label" driven.
-- **Feature removal (comment out mood check):** Removing mood flattened the difference
-  between the "happy" and "intense" pop songs — *Gym Hero* and *Sunrise City* scored
-  almost identically, since genre + energy alone couldn't tell them apart.
-- **Different user types:** The four profiles in `main.py` (High-Energy Pop, Chill Lofi,
-  Deep Intense Rock, and a conflicting sad-but-high-energy profile) each produced clearly
-  different top-5 lists, which confirmed the scoring reacts to the profile rather than
-  returning the same songs every time.
+- **Extend, don't replace.** The Modules 1–3 scorer (`score_song`) is untouched and still
+  fully tested. The agent *wraps* it, so the new applied-AI behavior is layered on top of
+  a known-good core instead of rewriting it. The old Strategy-pattern and diversity-penalty
+  extensions became the agent's *corrective tools*, which is why they earned their keep.
+- **Offline-first, Claude-optional.** I deliberately made the system deterministic and
+  runnable with **no API key** so grading is reproducible on any machine, then let Claude
+  *enrich* two steps (planning free text, a second-opinion critique). Trade-off: the
+  offline keyword planner is dumber than Claude, but the whole loop stays legible and free
+  to run. The agent's *decisions* are always driven by deterministic critique logic, never
+  by an opaque model call.
+- **Confidence drives behavior, not just display.** `score_confidence()` blends how strong
+  the top score is with how far it beats #2. It's surfaced to the user *and* consumed by
+  the critic (`low_confidence` is a fixable issue), so it changes what the system does.
+- **Guardrails over crashes.** `load_songs` skips malformed rows and raises a clear error
+  on an empty catalog; `normalize_prefs` clamps out-of-range energy and lowercases input
+  so a bad profile can't silently poison scoring. Logging is opt-in via `VIBEFINDER_LOG`.
+
+---
+
+## Testing Summary
+
+**9 of 9 automated tests pass** ([assets/test_run.txt](assets/test_run.txt)). Coverage
+spans the deterministic engine (2 tests) and the agent loop + guardrails (7 tests):
+
+- The agent returns a full top-k list **and** a plan/act/critique transcript.
+- The offline planner correctly parses free text into a profile.
+- The agent **actually refines** on artist repetition (diversity penalty turns on and the
+  final list no longer repeats an artist).
+- The critic flags a mood mismatch on the #1 pick.
+- Guardrails hold: bad energy is clamped to `[0, 1]`; an empty catalog raises cleanly.
+- Confidence is higher for a clear winner than a near-tie.
+
+**What worked:** the critique→refine loop reliably fixes the repetitive-lofi case, and the
+guardrails made bad input a non-event. **What was harder:** confidence is only *relative*
+to the catalog — a "MEDIUM" doesn't mean the pick is objectively mediocre, just that #2 is
+close. **What I learned:** testing an agent means asserting on its *process* (did it refine?
+what's in the transcript?), not only its final output.
+
+### Human Evaluation
+
+I reviewed the agent's output on a set of requests and scored each against a criterion:
+
+| Test Input | Evaluation Criteria | Result |
+|---|---|---|
+| `"I want upbeat happy pop for a workout"` | Top pick is pop **and** happy | ✅ Pass — *Sunrise City* (pop/happy) |
+| `{"genre":"lofi","mood":"chill","energy":0.4,"acoustic":true}` | No artist repeats in final top-5 | ✅ Pass — agent enabled diversity penalty |
+| `"chill acoustic lofi to study to"` | Parses to low-energy + acoustic profile | ✅ Pass — energy 0.4, acoustic true |
+| `{"genre":"pop","mood":"happy","energy":0.9,"acoustic":false}` | #1 pick matches requested mood | ✅ Pass — no mood-mismatch flagged |
+| Empty catalog (`empty.csv`) | Fails gracefully, no crash | ✅ Pass — raises clear `ValueError` |
+| `{"genre":"ambient","mood":"melancholy","energy":0.9}` | Honestly surfaces an unsatisfiable request | ⚠️ Partial — returns a low-energy top pick; confidence correctly drops but no explicit "conflict" flag |
+
+**Summary:** 5 of 6 pass cleanly; the 6th (a genuinely contradictory profile — high-energy
+*melancholy ambient* doesn't exist in the catalog) exposes a real limitation: the agent
+lowers its confidence but doesn't yet *tell the user* the request can't be satisfied.
 
 ---
 
 ## Limitations and Risks
 
-- It only works on a tiny catalog (20 songs), so variety is limited.
-- It does not understand lyrics, language, or actual audio — only the CSV attributes.
-- Genre is weighted heavily, so it can over-favor whichever genre has the most songs.
-- It has no memory of the user, so it can't learn or improve from feedback.
+- Tiny 20-song catalog, so variety is limited and the diversity penalty has little to work
+  with in sparse genres.
+- No lyrics, audio, or language understanding — only the CSV attributes.
+- Genre is weighted heavily in the `balanced` recipe, so it can over-favor whichever genre
+  has the most songs (a small "filter bubble"). The agent's critique mitigates this but
+  doesn't eliminate it.
+- No user memory — it can't learn from feedback across runs.
+- The offline planner is keyword-based, so unusual phrasings may parse imperfectly when no
+  Claude key is present.
 
-More detail is in the [Model Card](model_card.md).
+More detail — including the graded responsible-AI reflection — is in the
+[Model Card](model_card.md).
 
 ---
 
 ## Reflection
 
-Building this made the "magic" of recommendation feel a lot more mechanical: a
-recommendation is just a score, and a score is just a weighted sum of how well a song's
-attributes line up with what you asked for. The "prediction" is really a *ranking* of
-that arithmetic. What struck me is how much the *weights* — not the code — decide the
-personality of the system. Doubling the genre weight quietly turned VibeFinder into a
-genre-loyalist that ignored great cross-genre matches.
-
-That's also where bias hides. My catalog has more pop and lofi than metal or country, so
-those genres get more chances to reach the top, and a user with niche taste sees a
-narrower world — a small-scale "filter bubble." At real scale, the same math running on
-skewed data or heavy genre weights can quietly decide what millions of people never hear.
-The model isn't unfair on purpose; it just faithfully amplifies whatever the data and the
-weights already lean toward.
+My full reflection on collaborating with AI (one helpful suggestion, one flawed one) and
+the system's limitations is in **[model_card.md](model_card.md)**, as required. In short:
+building the agent made the "intelligence" of a recommender feel mechanical and honest —
+a recommendation is a weighted sum, and an *agent* is just that sum plus a checklist of
+ways it can be wrong and a plan for each. The interesting engineering wasn't making it
+rank; it was making it **doubt its own ranking** and act on the doubt.

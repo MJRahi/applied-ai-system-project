@@ -1,0 +1,154 @@
+Loaded songs: 20
+Claude planning: offline (no API key)
+
+########## AGENTIC RECOMMENDER (plan -> act -> critique -> refine) ##########
+
+=== REQUEST: 'I want upbeat happy pop for a workout' ===
+[planner: offline]  ->  profile: {'genre': 'pop', 'mood': 'happy', 'energy': 0.9, 'acoustic': False}
+
+--- agent transcript (plan -> act -> critique -> refine) ---
+  PLAN      offline keyword planner -> {'genre': 'pop', 'mood': 'happy', 'energy': 0.9, 'acoustic': False}
+  ACT       iter 1: strategy=balanced, diversity=0.0, top='Sunrise City', confidence=0.76 (HIGH)
+  CRITIQUE  iter 1: no issues found — accepting result
+
+Final: strategy=balanced, diversity_penalty=0.0, confidence=0.76 (HIGH), remaining issues=none
+
++---+------------------+---------------+-----------------+-------+--------------------------------------------------------------------------------------------------------------+
+| # | Title            | Artist        | Genre/Mood      | Score | Reasons                                                                                                      |
++---+------------------+---------------+-----------------+-------+--------------------------------------------------------------------------------------------------------------+
+| 1 | Sunrise City     | Neon Echo     | pop/happy       | 4.33  | genre match: pop (+2.0); mood match: happy (+1.0); energy close to 0.9 (+0.92); prefers non-acoustic (+0.41) |
+| 2 | Gym Hero         | Max Pulse     | pop/intense     | 3.44  | genre match: pop (+2.0); energy close to 0.9 (+0.97); prefers non-acoustic (+0.47)                           |
+| 3 | Sunset Boulevard | Disco Fever   | disco/happy     | 2.44  | mood match: happy (+1.0); energy close to 0.9 (+0.98); prefers non-acoustic (+0.46)                          |
+| 4 | Rooftop Lights   | Indigo Parade | indie pop/happy | 2.19  | mood match: happy (+1.0); energy close to 0.9 (+0.86); prefers non-acoustic (+0.33)                          |
+| 5 | Storm Runner     | Voltline      | rock/intense    | 1.44  | energy close to 0.9 (+0.99); prefers non-acoustic (+0.45)                                                    |
++---+------------------+---------------+-----------------+-------+--------------------------------------------------------------------------------------------------------------+
+
+=== REQUEST: 'chill acoustic lofi to study to' ===
+[planner: offline]  ->  profile: {'genre': 'lofi', 'mood': 'chill', 'energy': 0.4, 'acoustic': True}
+
+--- agent transcript (plan -> act -> critique -> refine) ---
+  PLAN      offline keyword planner -> {'genre': 'lofi', 'mood': 'chill', 'energy': 0.4, 'acoustic': True}
+  ACT       iter 1: strategy=balanced, diversity=0.0, top='Library Rain', confidence=0.59 (MEDIUM)
+  CRITIQUE  iter 1: issues = ['artist_repetition']
+  REFINE    iter 1: results were repetitive -> turn on the diversity penalty (0.75)
+  ACT       iter 2: strategy=balanced, diversity=0.75, top='Library Rain', confidence=0.74 (MEDIUM)
+  CRITIQUE  iter 2: no issues found — accepting result
+
+Final: strategy=balanced, diversity_penalty=0.75, confidence=0.74 (MEDIUM), remaining issues=none
+
++---+---------------------+----------------+---------------+-------+------------------------------------------------------------------------------------------------------------------------------------+
+| # | Title               | Artist         | Genre/Mood    | Score | Reasons                                                                                                                            |
++---+---------------------+----------------+---------------+-------+------------------------------------------------------------------------------------------------------------------------------------+
+| 1 | Library Rain        | Paper Lanterns | lofi/chill    | 4.38  | genre match: lofi (+2.0); mood match: chill (+1.0); energy close to 0.4 (+0.95); likes acoustic (+0.43)                            |
+| 2 | Midnight Coding     | LoRoom         | lofi/chill    | 3.58  | genre match: lofi (+2.0); mood match: chill (+1.0); energy close to 0.4 (+0.98); likes acoustic (+0.35); diversity penalty (-0.75) |
+| 3 | Spacewalk Thoughts  | Orbit Bloom    | ambient/chill | 2.34  | mood match: chill (+1.0); energy close to 0.4 (+0.88); likes acoustic (+0.46)                                                      |
+| 4 | Coffee Shop Stories | Slow Stereo    | jazz/relaxed  | 1.42  | energy close to 0.4 (+0.97); likes acoustic (+0.45)                                                                                |
+| 5 | Cardigan Season     | Willow Lane    | folk/relaxed  | 1.37  | energy close to 0.4 (+0.93); likes acoustic (+0.44)                                                                                |
++---+---------------------+----------------+---------------+-------+------------------------------------------------------------------------------------------------------------------------------------+
+
+=== REQUEST: {'genre': 'pop', 'mood': 'happy', 'energy': 0.9, 'acoustic': False} ===
+[planner: offline]  ->  profile: {'genre': 'pop', 'mood': 'happy', 'energy': 0.9, 'acoustic': False}
+
+--- agent transcript (plan -> act -> critique -> refine) ---
+  PLAN      structured profile provided: {'genre': 'pop', 'mood': 'happy', 'energy': 0.9, 'acoustic': False}
+  ACT       iter 1: strategy=balanced, diversity=0.0, top='Sunrise City', confidence=0.76 (HIGH)
+  CRITIQUE  iter 1: no issues found — accepting result
+
+Final: strategy=balanced, diversity_penalty=0.0, confidence=0.76 (HIGH), remaining issues=none
+
++---+------------------+---------------+-----------------+-------+--------------------------------------------------------------------------------------------------------------+
+| # | Title            | Artist        | Genre/Mood      | Score | Reasons                                                                                                      |
++---+------------------+---------------+-----------------+-------+--------------------------------------------------------------------------------------------------------------+
+| 1 | Sunrise City     | Neon Echo     | pop/happy       | 4.33  | genre match: pop (+2.0); mood match: happy (+1.0); energy close to 0.9 (+0.92); prefers non-acoustic (+0.41) |
+| 2 | Gym Hero         | Max Pulse     | pop/intense     | 3.44  | genre match: pop (+2.0); energy close to 0.9 (+0.97); prefers non-acoustic (+0.47)                           |
+| 3 | Sunset Boulevard | Disco Fever   | disco/happy     | 2.44  | mood match: happy (+1.0); energy close to 0.9 (+0.98); prefers non-acoustic (+0.46)                          |
+| 4 | Rooftop Lights   | Indigo Parade | indie pop/happy | 2.19  | mood match: happy (+1.0); energy close to 0.9 (+0.86); prefers non-acoustic (+0.33)                          |
+| 5 | Storm Runner     | Voltline      | rock/intense    | 1.44  | energy close to 0.9 (+0.99); prefers non-acoustic (+0.45)                                                    |
++---+------------------+---------------+-----------------+-------+--------------------------------------------------------------------------------------------------------------+
+
+=== REQUEST: {'genre': 'lofi', 'mood': 'chill', 'energy': 0.4, 'acoustic': True} ===
+[planner: offline]  ->  profile: {'genre': 'lofi', 'mood': 'chill', 'energy': 0.4, 'acoustic': True}
+
+--- agent transcript (plan -> act -> critique -> refine) ---
+  PLAN      structured profile provided: {'genre': 'lofi', 'mood': 'chill', 'energy': 0.4, 'acoustic': True}
+  ACT       iter 1: strategy=balanced, diversity=0.0, top='Library Rain', confidence=0.59 (MEDIUM)
+  CRITIQUE  iter 1: issues = ['artist_repetition']
+  REFINE    iter 1: results were repetitive -> turn on the diversity penalty (0.75)
+  ACT       iter 2: strategy=balanced, diversity=0.75, top='Library Rain', confidence=0.74 (MEDIUM)
+  CRITIQUE  iter 2: no issues found — accepting result
+
+Final: strategy=balanced, diversity_penalty=0.75, confidence=0.74 (MEDIUM), remaining issues=none
+
++---+---------------------+----------------+---------------+-------+------------------------------------------------------------------------------------------------------------------------------------+
+| # | Title               | Artist         | Genre/Mood    | Score | Reasons                                                                                                                            |
++---+---------------------+----------------+---------------+-------+------------------------------------------------------------------------------------------------------------------------------------+
+| 1 | Library Rain        | Paper Lanterns | lofi/chill    | 4.38  | genre match: lofi (+2.0); mood match: chill (+1.0); energy close to 0.4 (+0.95); likes acoustic (+0.43)                            |
+| 2 | Midnight Coding     | LoRoom         | lofi/chill    | 3.58  | genre match: lofi (+2.0); mood match: chill (+1.0); energy close to 0.4 (+0.98); likes acoustic (+0.35); diversity penalty (-0.75) |
+| 3 | Spacewalk Thoughts  | Orbit Bloom    | ambient/chill | 2.34  | mood match: chill (+1.0); energy close to 0.4 (+0.88); likes acoustic (+0.46)                                                      |
+| 4 | Coffee Shop Stories | Slow Stereo    | jazz/relaxed  | 1.42  | energy close to 0.4 (+0.97); likes acoustic (+0.45)                                                                                |
+| 5 | Cardigan Season     | Willow Lane    | folk/relaxed  | 1.37  | energy close to 0.4 (+0.93); likes acoustic (+0.44)                                                                                |
++---+---------------------+----------------+---------------+-------+------------------------------------------------------------------------------------------------------------------------------------+
+
+########## SCORING MODES (Strategy pattern) ##########
+Profile: genre=pop, mood=happy, energy=0.5
+
+=== mode = balanced ===
++---+------------------+-------------+-------------+-------+--------------------------------------------------------------------------------------------------------------+
+| # | Title            | Artist      | Genre/Mood  | Score | Reasons                                                                                                      |
++---+------------------+-------------+-------------+-------+--------------------------------------------------------------------------------------------------------------+
+| 1 | Sunrise City     | Neon Echo   | pop/happy   | 4.09  | genre match: pop (+2.0); mood match: happy (+1.0); energy close to 0.5 (+0.68); prefers non-acoustic (+0.41) |
+| 2 | Gym Hero         | Max Pulse   | pop/intense | 3.04  | genre match: pop (+2.0); energy close to 0.5 (+0.57); prefers non-acoustic (+0.47)                           |
+| 3 | Sunset Boulevard | Disco Fever | disco/happy | 2.08  | mood match: happy (+1.0); energy close to 0.5 (+0.62); prefers non-acoustic (+0.46)                          |
++---+------------------+-------------+-------------+-------+--------------------------------------------------------------------------------------------------------------+
+
+=== mode = genre-first ===
++---+------------------+-------------+-------------+-------+--------------------------------------------------------------------------------------------------------------+
+| # | Title            | Artist      | Genre/Mood  | Score | Reasons                                                                                                      |
++---+------------------+-------------+-------------+-------+--------------------------------------------------------------------------------------------------------------+
+| 1 | Sunrise City     | Neon Echo   | pop/happy   | 4.25  | genre match: pop (+3.0); mood match: happy (+0.5); energy close to 0.5 (+0.34); prefers non-acoustic (+0.41) |
+| 2 | Gym Hero         | Max Pulse   | pop/intense | 3.75  | genre match: pop (+3.0); energy close to 0.5 (+0.28); prefers non-acoustic (+0.47)                           |
+| 3 | Sunset Boulevard | Disco Fever | disco/happy | 1.27  | mood match: happy (+0.5); energy close to 0.5 (+0.31); prefers non-acoustic (+0.46)                          |
++---+------------------+-------------+-------------+-------+--------------------------------------------------------------------------------------------------------------+
+
+=== mode = mood-first ===
++---+------------------+---------------+-----------------+-------+--------------------------------------------------------------------------------------------------------------+
+| # | Title            | Artist        | Genre/Mood      | Score | Reasons                                                                                                      |
++---+------------------+---------------+-----------------+-------+--------------------------------------------------------------------------------------------------------------+
+| 1 | Sunrise City     | Neon Echo     | pop/happy       | 4.25  | genre match: pop (+0.5); mood match: happy (+3.0); energy close to 0.5 (+0.34); prefers non-acoustic (+0.41) |
+| 2 | Sunset Boulevard | Disco Fever   | disco/happy     | 3.77  | mood match: happy (+3.0); energy close to 0.5 (+0.31); prefers non-acoustic (+0.46)                          |
+| 3 | Rooftop Lights   | Indigo Parade | indie pop/happy | 3.70  | mood match: happy (+3.0); energy close to 0.5 (+0.37); prefers non-acoustic (+0.33)                          |
++---+------------------+---------------+-----------------+-------+--------------------------------------------------------------------------------------------------------------+
+
+=== mode = energy-focused ===
++---+-----------------+------------+----------------+-------+--------------------------------------------------------------------------------------------------------------+
+| # | Title           | Artist     | Genre/Mood     | Score | Reasons                                                                                                      |
++---+-----------------+------------+----------------+-------+--------------------------------------------------------------------------------------------------------------+
+| 1 | Sunrise City    | Neon Echo  | pop/happy      | 3.45  | genre match: pop (+0.5); mood match: happy (+0.5); energy close to 0.5 (+2.04); prefers non-acoustic (+0.41) |
+| 2 | Tidepool        | Marisol    | reggae/relaxed | 3.30  | energy close to 0.5 (+3.0); prefers non-acoustic (+0.3)                                                      |
+| 3 | Velvet Midnight | Lena Cross | r&b/romantic   | 3.11  | energy close to 0.5 (+2.76); prefers non-acoustic (+0.35)                                                    |
++---+-----------------+------------+----------------+-------+--------------------------------------------------------------------------------------------------------------+
+
+########## DIVERSITY PENALTY ##########
+Profile: genre=lofi, mood=chill, energy=0.4 (lofi artists repeat a lot)
+
+=== without diversity penalty ===
++---+---------------------+----------------+---------------+-------+---------------------------------------------------------------------------------------------------------+
+| # | Title               | Artist         | Genre/Mood    | Score | Reasons                                                                                                 |
++---+---------------------+----------------+---------------+-------+---------------------------------------------------------------------------------------------------------+
+| 1 | Library Rain        | Paper Lanterns | lofi/chill    | 4.38  | genre match: lofi (+2.0); mood match: chill (+1.0); energy close to 0.4 (+0.95); likes acoustic (+0.43) |
+| 2 | Midnight Coding     | LoRoom         | lofi/chill    | 4.33  | genre match: lofi (+2.0); mood match: chill (+1.0); energy close to 0.4 (+0.98); likes acoustic (+0.35) |
+| 3 | Focus Flow          | LoRoom         | lofi/focused  | 3.39  | genre match: lofi (+2.0); energy close to 0.4 (+1.0); likes acoustic (+0.39)                            |
+| 4 | Spacewalk Thoughts  | Orbit Bloom    | ambient/chill | 2.34  | mood match: chill (+1.0); energy close to 0.4 (+0.88); likes acoustic (+0.46)                           |
+| 5 | Coffee Shop Stories | Slow Stereo    | jazz/relaxed  | 1.42  | energy close to 0.4 (+0.97); likes acoustic (+0.45)                                                     |
++---+---------------------+----------------+---------------+-------+---------------------------------------------------------------------------------------------------------+
+
+=== with diversity penalty (0.75) ===
++---+---------------------+----------------+---------------+-------+------------------------------------------------------------------------------------------------------------------------------------+
+| # | Title               | Artist         | Genre/Mood    | Score | Reasons                                                                                                                            |
++---+---------------------+----------------+---------------+-------+------------------------------------------------------------------------------------------------------------------------------------+
+| 1 | Library Rain        | Paper Lanterns | lofi/chill    | 4.38  | genre match: lofi (+2.0); mood match: chill (+1.0); energy close to 0.4 (+0.95); likes acoustic (+0.43)                            |
+| 2 | Midnight Coding     | LoRoom         | lofi/chill    | 3.58  | genre match: lofi (+2.0); mood match: chill (+1.0); energy close to 0.4 (+0.98); likes acoustic (+0.35); diversity penalty (-0.75) |
+| 3 | Spacewalk Thoughts  | Orbit Bloom    | ambient/chill | 2.34  | mood match: chill (+1.0); energy close to 0.4 (+0.88); likes acoustic (+0.46)                                                      |
+| 4 | Coffee Shop Stories | Slow Stereo    | jazz/relaxed  | 1.42  | energy close to 0.4 (+0.97); likes acoustic (+0.45)                                                                                |
+| 5 | Cardigan Season     | Willow Lane    | folk/relaxed  | 1.37  | energy close to 0.4 (+0.93); likes acoustic (+0.44)                                                                                |
++---+---------------------+----------------+---------------+-------+------------------------------------------------------------------------------------------------------------------------------------+
