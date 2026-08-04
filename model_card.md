@@ -166,6 +166,44 @@ lesson: a plausible-looking one-liner from AI can encode the wrong objective, an
 testing against a concrete case ("what should win for someone who wants calm music?")
 exposed it.
 
+### Could this AI be misused, and how would I prevent it?
+
+Yes. The recommender is a **weighted sum**, so whoever sets the weights decides what people
+hear — and that lever can be abused. Three realistic misuses:
+
+1. **Pay-to-promote / hidden ads.** Cranking the `popularity` weight (or adding a "sponsored"
+   term) would quietly float paid tracks to the top while still *looking* like a neutral,
+   explainable recommendation.
+2. **Filter-bubble amplification.** Leaving genre over-weighted on skewed data traps users in
+   their home genre and buries independent or minority-genre artists — at scale, this shapes
+   what whole groups of listeners ever discover.
+3. **Manipulative "explanations."** Because every pick ships with reason strings, a bad actor
+   could keep the reasons that flatter a paid pick and hide the ones that don't, using the
+   transparency feature as cover.
+
+**How I designed against it (and would go further):** every score is fully **explainable**
+(the reasons list makes weight changes visible to anyone auditing the output); the
+**diversity penalty** actively counters genre/artist monopoly; the **evaluation harness**
+gives a repeatable audit of behavior on fixed inputs; and the model card states plainly this
+is a **classroom simulation, not for real high-stakes ranking**. To harden it for real use I
+would log and version the weight set, forbid undisclosed "sponsored" terms, add fairness
+checks on genre/artist exposure, and require the reasons shown to be the *complete* set, not
+a cherry-picked subset.
+
+### What surprised me while testing reliability
+
+The biggest surprise came from the **contradictory profile** (`ambient / melancholy /
+energy 0.9`). I expected the agent to *catch* the conflict, but it happily accepted *Glass
+Rivers* — energy **0.25** against a requested **0.9** — and only signaled trouble by dropping
+its confidence to MEDIUM (0.64). I'd built critique checks for mood mismatch, genre monopoly,
+artist repetition, and low confidence, but **not** for a hard-preference miss on energy, so
+the agent had no rule to fire. It taught me that an agent is only as self-aware as the
+specific checks you give it — "it seemed to handle it" (confidence dropped) hid the fact that
+it never actually *noticed* the impossibility. That gap is now the top item in Future Work
+(§8). A smaller surprise: the offline keyword planner parsed free-text requests
+("chill acoustic lofi to study to") more reliably than I expected, which is why the system
+stays useful even with no API key.
+
 ### The system's limitations
 
 VibeFinder only knows 20 songs and four CSV-derived attributes — no audio, lyrics, or
