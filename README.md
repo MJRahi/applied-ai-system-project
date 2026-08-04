@@ -96,9 +96,16 @@ dependency.
    pytest
    ```
 
-The full captured output of a run lives in [assets/sample_run.txt](assets/sample_run.txt)
-and the test run in [assets/test_run.txt](assets/test_run.txt), so the behavior below can
-be verified without executing anything.
+6. **Run the evaluation harness (report card over predefined inputs):**
+
+   ```bash
+   python3 -m src.evaluate
+   ```
+
+The full captured output of a run lives in [assets/sample_run.txt](assets/sample_run.txt),
+the test run in [assets/test_run.txt](assets/test_run.txt), and the evaluation report in
+[assets/eval_report.txt](assets/eval_report.txt) — so all behavior below can be verified
+without executing anything.
 
 ---
 
@@ -198,6 +205,49 @@ Profile: genre=pop, mood=happy, energy=0.5
 
 ## Testing Summary
 
+Reliability is measured three ways: a **pytest suite**, a **standalone evaluation
+harness**, and a **human-evaluation table** — plus **confidence scoring** and **guardrails**
+that are exercised throughout.
+
+### Evaluation harness (`python3 -m src.evaluate`)
+
+Runs the agent over 5 realistic requests + 1 guardrail case and prints a report card
+([assets/eval_report.txt](assets/eval_report.txt)). Verbatim output:
+
+```
+#  Case                         Confidence       Result  Note
+1  Free-text upbeat workout pop 0.76 (HIGH)      PASS    top=Sunrise City (pop/happy), wanted pop/happy
+2  Repetitive lofi profile      0.74 (MEDIUM)    PASS    agent diversified; no artist repeats
+3  Free-text study lofi parsing 0.74 (MEDIUM)    PASS    parsed low energy + acoustic
+4  Structured happy pop         0.76 (HIGH)      PASS    top pick mood matches
+5  Unsatisfiable conflict       0.64 (MEDIUM)    PASS    low confidence as expected
+6  Guardrail: missing catalog   n/a              PASS    raised FileNotFoundError, no crash
+
+SUMMARY: 6/6 cases passed | avg confidence over agent runs = 0.73
+```
+
+### Guardrail / reliability behavior (reproducible)
+
+Guardrails handle bad input instead of crashing. Example — a profile with out-of-range
+energy is clamped and its strings lowercased before scoring (run with `VIBEFINDER_LOG=INFO`):
+
+```
+>>> from src.recommender import normalize_prefs
+>>> normalize_prefs({"genre": "POP", "mood": "Happy", "energy": 1.7})
+WARNING:vibefinder.recommender:Clamped target energy 1.7 -> 1.00 (valid range 0..1)
+{'genre': 'pop', 'mood': 'happy', 'energy': 1.0}
+```
+
+An empty or missing catalog raises a clear error rather than returning silently:
+
+```
+>>> from src.recommender import load_songs
+>>> load_songs("empty.csv")
+ValueError: No valid songs loaded from 'empty.csv' — is the catalog empty?
+```
+
+### Automated tests (`pytest`)
+
 **9 of 9 automated tests pass** ([assets/test_run.txt](assets/test_run.txt)). Coverage
 spans the deterministic engine (2 tests) and the agent loop + guardrails (7 tests):
 
@@ -231,6 +281,21 @@ I reviewed the agent's output on a set of requests and scored each against a cri
 **Summary:** 5 of 6 pass cleanly; the 6th (a genuinely contradictory profile — high-energy
 *melancholy ambient* doesn't exist in the catalog) exposes a real limitation: the agent
 lowers its confidence but doesn't yet *tell the user* the request can't be satisfied.
+
+---
+
+## Stretch Features Implemented
+
+Two optional stretch features are complete (see the Grading Rubric for point values):
+
+- **Agentic Workflow Enhancement** — the system uses a multi-step planning + decision
+  chain (`plan → act → critique → refine`), and the intermediate **reasoning traces are
+  saved** to [ai_interactions.md](ai_interactions.md) and
+  [assets/sample_run.txt](assets/sample_run.txt).
+- **Test Harness / Evaluation Script** — [src/evaluate.py](src/evaluate.py) runs the
+  system on predefined inputs and prints a pass/fail + confidence summary
+  (`python3 -m src.evaluate`; committed output in
+  [assets/eval_report.txt](assets/eval_report.txt)).
 
 ---
 

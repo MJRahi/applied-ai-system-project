@@ -1,76 +1,125 @@
 # AI Interactions Log
 
-> **Stretch features only.** Only fill in the sections that apply to stretch features you attempted. If you did not attempt a stretch feature, leave its section blank or delete it. This file is not required for the core project.
+This log documents (1) how I used an AI coding assistant to build VibeFinder, and
+(2) the **agentic reasoning traces** the system itself produces at runtime — the
+evidence for the *Agentic Workflow Enhancement* stretch feature.
 
 ---
 
-## Agentic Workflow (SF8)
+## Stretch Feature — Agentic Workflow Enhancement (SF)
 
-> Document your experience using an AI agent (e.g., Cursor Agent, Claude, Copilot) to make multi-step changes autonomously.
+> Multi-step reasoning with planning steps and a decision-making chain, with the
+> intermediate reasoning traces saved here.
 
-**What task did you give the agent?**
+VibeFinder 2.0 implements a **plan → act → critique → refine** decision chain in
+[src/agent.py](src/agent.py). For each request the agent plans a taste profile, acts
+(scores + ranks the catalog), critiques its own ranked list for concrete defects, and —
+if it finds one — refines by choosing a corrective tool (switch scoring strategy or enable
+the diversity penalty) and re-acting, up to 3 iterations. The decision at each step is
+deterministic and logged, so the reasoning is fully auditable.
 
-Implement the full CLI-first recommender end to end: load the CSV, score each song
-with my Algorithm Recipe, rank the results, and expand the dataset with more genres
-and moods for variety.
+The complete, untruncated traces for every request are committed at
+[assets/sample_run.txt](assets/sample_run.txt); a full evaluation-harness report is at
+[assets/eval_report.txt](assets/eval_report.txt). Two representative traces are embedded
+below.
 
-**Prompts used:**
+### Trace A — accepted on the first iteration (no defect found)
 
-- "Implement `load_songs` with Python's `csv` module and cast `energy`, `valence`,
-  `danceability`, `acousticness` to floats and `id`/`tempo_bpm` to ints."
-- "Implement `score_song` using genre +2.0, mood +1.0, energy closeness up to +1.0,
-  and a small acoustic term — and return both a score and a list of reason strings."
-- "Add 8–10 songs to songs.csv covering genres/moods not already present (metal,
-  classical, country, disco, hip hop, r&b, folk, reggae)."
-- "Add 5 advanced attributes (popularity, release_decade, mood_tags, instrumentalness,
-  liveness) to the dataset and update score_song to reward them when the user asks."
-- "Add a diversity penalty option that lowers a song's score when its artist or genre
-  already appears in the chosen top list."
+```
+=== REQUEST: 'I want upbeat happy pop for a workout' ===
+[planner: offline]  ->  profile: {'genre': 'pop', 'mood': 'happy', 'energy': 0.9, 'acoustic': False}
 
-**What did the agent generate or change?**
+--- agent transcript (plan -> act -> critique -> refine) ---
+  PLAN      offline keyword planner -> {'genre': 'pop', 'mood': 'happy', 'energy': 0.9, 'acoustic': False}
+  ACT       iter 1: strategy=balanced, diversity=0.0, top='Sunrise City', confidence=0.76 (HIGH)
+  CRITIQUE  iter 1: no issues found — accepting result
 
-- `src/recommender.py`: `load_songs`, `score_song`, `recommend_songs`, the `Recommender`
-  class, advanced-feature scoring, the `ScoringStrategy` registry, and the diversity
-  penalty in `recommend_songs`.
-- `data/songs.csv`: expanded from 10 to 20 songs and from 10 to 15 columns.
-- `src/main.py`: four stress-test profiles, a Strategy-mode demo, a diversity demo, and
-  a dependency-free ASCII `format_table()` output.
-- Added `src/__init__.py` so `python -m src.main` resolves the package import.
+Final: strategy=balanced, diversity_penalty=0.0, confidence=0.76 (HIGH), remaining issues=none
+```
 
-**What did you verify or fix manually?**
+### Trace B — the decision chain fires (critique detects a defect, refine fixes it)
 
-- Confirmed `pytest` passes (2/2) and `python -m src.main` prints "Loaded songs: 20".
-- Checked the energy rule penalizes songs that are too *high* energy as well as too
-  low (not just "higher is better").
-- Fixed the `main.py` import from `recommender` to `src.recommender`, which was
-  needed for the `python -m src.main` run command.
-- Made the 5 new `Song` fields optional (defaults) so the existing test constructor,
-  which only passes the original fields, keeps working.
-- Verified the diversity penalty actually changes the list (it drops the second LoRoom
-  track from the lofi profile's top 5).
+The agent notices the top-5 repeats one artist (LoRoom), decides to enable the diversity
+penalty, and re-acts. Iteration 2 passes critique, so it accepts the improved list.
+
+```
+=== REQUEST: {'genre': 'lofi', 'mood': 'chill', 'energy': 0.4, 'acoustic': True} ===
+
+--- agent transcript (plan -> act -> critique -> refine) ---
+  PLAN      structured profile provided: {'genre': 'lofi', 'mood': 'chill', 'energy': 0.4, 'acoustic': True}
+  ACT       iter 1: strategy=balanced, diversity=0.0, top='Library Rain', confidence=0.59 (MEDIUM)
+  CRITIQUE  iter 1: issues = ['artist_repetition']
+  REFINE    iter 1: results were repetitive -> turn on the diversity penalty (0.75)
+  ACT       iter 2: strategy=balanced, diversity=0.75, top='Library Rain', confidence=0.74 (MEDIUM)
+  CRITIQUE  iter 2: no issues found — accepting result
+
+Final: strategy=balanced, diversity_penalty=0.75, confidence=0.74 (MEDIUM), remaining issues=none
+```
+
+**Reproduce:** `python3 -m src.main` (traces print live) or read
+[assets/sample_run.txt](assets/sample_run.txt).
 
 ---
 
-## Design Pattern (SF10)
+## Stretch Feature — Test Harness / Evaluation Script (SF)
 
-> Document how AI helped you choose or implement a design pattern.
+> A script that runs the system on predefined inputs and prints a pass/fail +
+> confidence summary.
 
-**Which design pattern did you use?**
+[src/evaluate.py](src/evaluate.py) runs the agent over 5 realistic requests plus a
+guardrail case, checks each against an automatic criterion, and prints a report card.
 
-The **Strategy pattern**, to support multiple interchangeable scoring modes
+**Run:** `python3 -m src.evaluate`  ·  **Committed output:** [assets/eval_report.txt](assets/eval_report.txt)
+
+```
+#  Case                         Confidence       Result  Note
+1  Free-text upbeat workout pop 0.76 (HIGH)      PASS    top=Sunrise City (pop/happy)
+2  Repetitive lofi profile      0.74 (MEDIUM)    PASS    agent diversified; no artist repeats
+3  Free-text study lofi parsing 0.74 (MEDIUM)    PASS    parsed low energy + acoustic
+4  Structured happy pop         0.76 (HIGH)      PASS    top pick mood matches
+5  Unsatisfiable conflict       0.64 (MEDIUM)    PASS    low confidence as expected
+6  Guardrail: missing catalog   n/a              PASS    raised FileNotFoundError, no crash
+
+SUMMARY: 6/6 cases passed | avg confidence over agent runs = 0.73
+```
+
+---
+
+## How I Collaborated With the AI Assistant (build-time)
+
+> A summary of using an AI assistant to make multi-step changes. The graded
+> responsible-AI reflection (one helpful + one flawed suggestion) lives in
+> [model_card.md](model_card.md) §9.
+
+**Tasks I gave the assistant:**
+
+- Implement `load_songs` (CSV parsing with numeric casting) and `score_song` (the
+  weighted-sum Algorithm Recipe returning a score **and** reason strings).
+- Expand `songs.csv` to 20 songs / 15 columns covering more genres and moods.
+- Add the Strategy pattern for swappable scoring modes and the diversity penalty.
+- Build the agentic `plan → act → critique → refine` loop that reuses the scorer.
+
+**What I verified or fixed manually:**
+
+- Confirmed `pytest` passes (now 9/9) and `python3 -m src.main` loads 20 songs.
+- Rewrote an AI-suggested energy score that rewarded *raw* energy into a
+  *distance-from-target* rule, so a calm request isn't handed the most hyper track
+  (see [model_card.md](model_card.md) §9).
+- Verified the diversity penalty actually changes the list (drops the 2nd LoRoom track).
+- Made the 5 new `Song` fields optional so the original test constructor still works.
+- Fixed the `main.py` import (`recommender` → `src.recommender`) so `python3 -m src.main` runs.
+
+---
+
+## Design Pattern (SF)
+
+**Which pattern:** the **Strategy pattern**, for interchangeable scoring modes
 (balanced, genre-first, mood-first, energy-focused).
 
-**How did AI help you brainstorm or implement it?**
+**How AI helped:** I asked how to add several ranking modes "without duplicating the
+scoring code or a big if/elif chain." It suggested the Strategy pattern — one scoring
+function, each mode an interchangeable object supplying different weights.
 
-I asked the AI how to add several ranking modes "without duplicating the scoring code or
-writing a big if/elif chain." It suggested the Strategy pattern: keep one scoring
-function and represent each mode as an interchangeable object that only supplies a
-different set of weights. That kept the required `score_song`/`recommend_songs` functions
-intact while making the mode a swappable piece.
-
-**How does the pattern appear in your final code?**
-
-In `src/recommender.py`: the `ScoringStrategy` class wraps a name + a weights dict and
-exposes a `score()` method that delegates to the shared `score_song()`. The `STRATEGIES`
-dict registers the four modes, and `Recommender` accepts a strategy so its ranking logic
-never changes when the mode does. `src/main.py` loops over `STRATEGIES` to demo each one.
+**Where it appears:** the `ScoringStrategy` class and `STRATEGIES` registry in
+[src/recommender.py](src/recommender.py). These modes became the agent's *refine tools*
+(e.g. switching to `mood-first` when a mood mismatch is detected).
