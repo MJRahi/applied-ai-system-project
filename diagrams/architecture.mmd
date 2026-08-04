@@ -1,0 +1,75 @@
+flowchart TD
+
+    %% VibeFinder 2.0 — Applied AI System Architecture
+    %% Base project: VibeFinder 1.0 (content-based recommender, Modules 1-3).
+    %% Extension: an agentic plan -> act -> critique -> refine workflow wrapped
+    %% around the original scorer, plus an optional Claude planning/critique layer.
+    %% Preview by pasting this file into https://mermaid.live
+
+    %% ---------- Inputs ----------
+    User(["User request<br/>free text or profile dict"]):::input
+    CSV[("data/songs.csv<br/>20-song catalog")]:::data
+
+    %% ---------- Agent loop (core applied-AI feature) ----------
+    subgraph AGENT["Agentic Workflow — src/agent.py"]
+        direction TB
+        PLAN["PLAN<br/>request -> taste profile"]:::step
+        ACT["ACT<br/>score + rank catalog"]:::step
+        CRITIQUE["CRITIQUE<br/>detect mood mismatch,<br/>genre monopoly, artist<br/>repetition, low confidence"]:::step
+        REFINE["REFINE<br/>switch strategy /<br/>enable diversity penalty"]:::step
+
+        PLAN --> ACT --> CRITIQUE
+        CRITIQUE -->|issues found| REFINE
+        REFINE -->|retry, max 3 iters| ACT
+    end
+
+    %% ---------- Deterministic engine (Modules 1-3 core) ----------
+    subgraph ENGINE["Recommender Engine — src/recommender.py"]
+        direction TB
+        NORM["normalize_prefs()<br/>guardrail: clamp + lowercase"]:::engine
+        SCORE["score_song()<br/>weighted-sum recipe"]:::engine
+        RANK["recommend_songs()<br/>sort + diversity penalty"]:::engine
+        CONF["score_confidence()<br/>abs + margin -> 0..1 label"]:::engine
+        NORM --> SCORE --> RANK --> CONF
+    end
+
+    %% ---------- Optional Claude layer ----------
+    subgraph LLM["Optional Claude Layer — src/llm.py"]
+        direction TB
+        PLANLLM["plan_profile()<br/>parse free text"]:::llm
+        CRITLLM["critique_list()<br/>second-opinion review"]:::llm
+    end
+
+    %% ---------- Verification ----------
+    subgraph CHECK["Testing and Human Eval"]
+        direction TB
+        PYTEST["pytest<br/>test_recommender.py<br/>test_agent.py"]:::test
+        HUMAN["Human eval table<br/>in README"]:::test
+    end
+
+    %% ---------- Output ----------
+    OUT["Ranked top-k list<br/>+ per-song reasons<br/>+ confidence<br/>+ agent transcript"]:::output
+
+    %% ---------- Data flow ----------
+    User --> PLAN
+    CSV --> ACT
+    PLAN -.->|if ANTHROPIC_API_KEY set| PLANLLM
+    PLANLLM -.->|else offline keyword parser| PLAN
+    ACT --> NORM
+    CONF --> CRITIQUE
+    CRITIQUE -->|no issues: accept| OUT
+    ACT -.-> CRITLLM
+    CRITLLM -.->|adds note to transcript| OUT
+
+    OUT --> HUMAN
+    ENGINE --- PYTEST
+    AGENT --- PYTEST
+
+    %% ---------- Styles ----------
+    classDef input fill:#e3f2fd,stroke:#1565c0,color:#0d47a1;
+    classDef data fill:#fff3e0,stroke:#e65100,color:#e65100;
+    classDef step fill:#ede7f6,stroke:#4527a0,color:#311b92;
+    classDef engine fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20;
+    classDef llm fill:#fce4ec,stroke:#ad1457,color:#880e4f;
+    classDef test fill:#f3e5f5,stroke:#6a1b9a,color:#4a148c;
+    classDef output fill:#e0f7fa,stroke:#00838f,color:#006064;
