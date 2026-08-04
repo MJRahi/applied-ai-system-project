@@ -1,0 +1,18 @@
+============================= test session starts ==============================
+platform darwin -- Python 3.14.0, pytest-9.1.1, pluggy-1.6.0 -- /Library/Frameworks/Python.framework/Versions/3.14/bin/python3
+cachedir: .pytest_cache
+rootdir: /Users/mstrahi/Desktop/CSCI 348/applied-ai-system-project
+plugins: anyio-4.14.0
+collecting ... collected 9 items
+
+tests/test_agent.py::test_agent_returns_topk_with_transcript PASSED      [ 11%]
+tests/test_agent.py::test_offline_planner_parses_free_text PASSED        [ 22%]
+tests/test_agent.py::test_agent_refines_on_artist_repetition PASSED      [ 33%]
+tests/test_agent.py::test_critique_flags_mood_mismatch PASSED            [ 44%]
+tests/test_agent.py::test_normalize_prefs_clamps_bad_energy PASSED       [ 55%]
+tests/test_agent.py::test_load_songs_rejects_empty_catalog PASSED        [ 66%]
+tests/test_agent.py::test_confidence_is_higher_for_a_clear_winner PASSED [ 77%]
+tests/test_recommender.py::test_recommend_returns_songs_sorted_by_score PASSED [ 88%]
+tests/test_recommender.py::test_explain_recommendation_returns_non_empty_string PASSED [100%]
+
+============================== 9 passed in 0.03s ===============================
